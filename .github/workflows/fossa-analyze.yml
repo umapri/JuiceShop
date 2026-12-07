@@ -37,7 +37,8 @@ jobs:
           npm install --package-lock-only --package-lock=true --ignore-scripts --prefix frontend
 
       - name: Install FOSSA CLI
-        run: curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+        run: |
+          curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
 
       # Skip test data, deployment tooling and intentionally planted files.
       # Only the root (backend) and frontend/ npm targets are analyzed.
@@ -76,7 +77,8 @@ jobs:
         run: docker build -t juice-shop:${{ github.sha }} .
 
       - name: Install FOSSA CLI
-        run: curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+        run: |
+          curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
 
       - name: fossa container analyze
         run: fossa container analyze juice-shop:${{ github.sha }} --branch "$BRANCH"

@@ -41,10 +41,13 @@ jobs:
 
       # Skip test data, deployment tooling and intentionally planted files.
       # Only the root (backend) and frontend/ npm targets are analyzed.
+      # --ignore-org-wide-custom-license-scan-configs: the org's custom license
+      # searches need a feature (archiveAndLicenseUpload) this org doesn't have.
       - name: fossa analyze
         run: |
           fossa analyze \
             --branch "$BRANCH" \
+            --ignore-org-wide-custom-license-scan-configs \
             --exclude-path test \
             --exclude-path ftp \
             --exclude-path data \

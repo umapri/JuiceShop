@@ -1,7 +1,7 @@
 # .github/workflows/fossa-analyze.yml
 # FOSSA scanning for OWASP Juice Shop, all in one file (no .fossa.yml needed).
 #   Job 1: dependencies  -> one FOSSA project for the repo (backend + frontend)
-#   Job 2: container     -> the Docker image built from the root Dockerfile
+#   Job 2: container     -> the official Juice Shop image for this version
 #
 # Setup: add a repository secret named FOSSA_API_KEY
 # (Settings -> Secrets and variables -> Actions).
@@ -27,14 +27,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
 
       # Juice Shop's .npmrc sets package-lock=false, so no lockfiles are committed.
       # Generate them (no install, no scripts) so FOSSA sees exact transitive versions.
+      # --legacy-peer-deps: the frontend's older Angular packages have peer-range conflicts.
       - name: Generate lockfiles
         run: |
-          npm install --package-lock-only --package-lock=true --ignore-scripts
-          npm install --package-lock-only --package-lock=true --ignore-scripts --prefix frontend
+          npm install --package-lock-only --package-lock=true --ignore-scripts --legacy-peer-deps
+          npm install --package-lock-only --package-lock=true --ignore-scripts --legacy-peer-deps --prefix frontend
 
       - name: Install FOSSA CLI
         run: |
@@ -73,16 +74,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t juice-shop:${{ github.sha }} .
+      # This fork's Dockerfile builds on Debian buster, whose package servers are
+      # gone, so the build fails. Scan the official image for the same version instead.
+      - name: Pull Juice Shop image
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "IMAGE=bkimminich/juice-shop:v$VERSION" >> "$GITHUB_ENV"
+          docker pull "bkimminich/juice-shop:v$VERSION"
 
       - name: Install FOSSA CLI
         run: |
           curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
 
       - name: fossa container analyze
-        run: fossa container analyze juice-shop:${{ github.sha }} --branch "$BRANCH"
+        run: fossa container analyze "$IMAGE" --branch "$BRANCH"
 
       - name: fossa container test (report only)
         continue-on-error: true
-        run: fossa container test juice-shop:${{ github.sha }}
+        run: fossa container test "$IMAGE"

@@ -1,0 +1,83 @@
+# .github/workflows/fossa-analyze.yml
+# FOSSA scanning for OWASP Juice Shop, all in one file (no .fossa.yml needed).
+#   Job 1: dependencies  -> one FOSSA project for the repo (backend + frontend)
+#   Job 2: container     -> the Docker image built from the root Dockerfile
+#
+# Setup: add a repository secret named FOSSA_API_KEY
+# (Settings -> Secrets and variables -> Actions).
+
+name: FOSSA analyze
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FOSSA_API_KEY: ${{ secrets.FOSSA_API_KEY }}
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+
+jobs:
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Juice Shop's .npmrc sets package-lock=false, so no lockfiles are committed.
+      # Generate them (no install, no scripts) so FOSSA sees exact transitive versions.
+      - name: Generate lockfiles
+        run: |
+          npm install --package-lock-only --package-lock=true --ignore-scripts
+          npm install --package-lock-only --package-lock=true --ignore-scripts --prefix frontend
+
+      - name: Install FOSSA CLI
+        run: curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+
+      # Skip test data, deployment tooling and intentionally planted files.
+      # Only the root (backend) and frontend/ npm targets are analyzed.
+      - name: fossa analyze
+        run: |
+          fossa analyze \
+            --branch "$BRANCH" \
+            --exclude-path test \
+            --exclude-path ftp \
+            --exclude-path data \
+            --exclude-path uploads \
+            --exclude-path screenshots \
+            --exclude-path vagrant \
+            --exclude-path terraform \
+            --exclude-path infrastructure \
+            --exclude-path monitoring \
+            --exclude-path rsn \
+            --exclude-path .ai
+
+      # Juice Shop is intentionally vulnerable, so a blocking check would fail
+      # every build. This reports issues without failing the job.
+      - name: fossa test (report only)
+        continue-on-error: true
+        run: fossa test
+
+  container:
+    name: Container scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t juice-shop:${{ github.sha }} .
+
+      - name: Install FOSSA CLI
+        run: curl -H 'Cache-Control: no-cache' https://raw.githubusercontent.com/fossas/fossa-cli/master/install-latest.sh | bash
+
+      - name: fossa container analyze
+        run: fossa container analyze juice-shop:${{ github.sha }} --branch "$BRANCH"
+
+      - name: fossa container test (report only)
+        continue-on-error: true
+        run: fossa container test juice-shop:${{ github.sha }}

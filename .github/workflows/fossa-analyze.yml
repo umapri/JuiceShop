@@ -23,9 +23,9 @@ jobs:
     name: Dependency scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
 
@@ -72,7 +72,7 @@ jobs:
     name: Container scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       # This fork's Dockerfile builds on Debian buster, whose package servers are
       # gone, so the build fails. Scan the official image for the same version instead.
